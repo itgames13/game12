@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>МЕМОЛЕНД 🇺🇦</title>
+<style>
+:root{--gold:#ffd34e;--dark:#182033;--panel:#26334d;--green:#54d68b}
+*{box-sizing:border-box}body{margin:0;background:#101827;color:#fff;font-family:system-ui,Arial,sans-serif;overflow:hidden;touch-action:none}
+#game{display:block;width:100vw;height:100vh;background:#8bcf79}
+#hud{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;z-index:3}
+.pill{background:#17243beF;border:2px solid #ffffff35;border-radius:14px;padding:8px 12px;font-weight:800;box-shadow:0 3px 0 #0003}
+#money{color:var(--gold)}#help{position:fixed;top:64px;left:10px;background:#17243bdc;border-radius:10px;padding:7px 10px;font-size:12px;max-width:220px;z-index:3}
+#inventory{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:5px;z-index:4}
+.slot{width:clamp(45px,12vw,65px);height:66px;background:#17243beF;border:2px solid #ffffff55;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;position:relative}
+.slot .emoji{font-size:25px}.slot.selected{border:3px solid var(--gold);transform:translateY(-5px)}
+.slot small{font-size:9px;color:#ffe28a}
+#controls{position:fixed;bottom:95px;left:15px;display:grid;grid-template-columns:48px 48px 48px;grid-template-rows:48px 48px;gap:4px;z-index:4}
+.ctrl{border:1px solid #ffffff70;background:#17243bdc;color:white;border-radius:12px;font-size:22px;font-weight:bold;touch-action:none}
+#actions{position:fixed;bottom:112px;right:14px;display:flex;flex-direction:column;gap:9px;z-index:4}
+.action{background:#17243beF;border:2px solid #ffffff55;color:#fff;border-radius:14px;padding:12px 13px;font-weight:800;font-size:13px}
+#toast{position:fixed;top:112px;left:50%;transform:translateX(-50%);background:#17243b;border:2px solid #fff5;padding:10px 16px;border-radius:14px;z-index:10;display:none;font-weight:800;text-align:center}
+#menu{position:fixed;inset:0;background:linear-gradient(145deg,#16213b,#354c68);z-index:20;display:flex;align-items:center;justify-content:center;padding:18px}
+.card{width:min(440px,100%);background:#202e49;border:2px solid #ffffff35;border-radius:24px;padding:24px;text-align:center;box-shadow:0 15px 45px #0006}
+h1{font-size:clamp(34px,10vw,52px);margin:0;color:var(--gold);text-shadow:3px 4px #8b4d20}
+.card p{line-height:1.45;color:#dce8ff}.mainbtn{background:var(--gold);color:#382b09;border:0;border-radius:14px;padding:14px 24px;font-size:18px;font-weight:900;width:100%;margin-top:10px}
+#shop{position:fixed;inset:0;background:#07101dcc;z-index:15;display:none;align-items:center;justify-content:center;padding:15px}
+.shopcard{background:#202e49;border:2px solid #ffffff55;border-radius:20px;padding:18px;width:min(420px,100%);max-height:85vh;overflow:auto}
+.shoprow{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#ffffff12;padding:10px;border-radius:12px;margin:8px 0}
+.shoprow button{background:var(--gold);border:0;border-radius:9px;padding:8px;font-weight:800}
+#closeShop{width:100%;padding:10px;background:#536581;color:white;border:0;border-radius:10px;margin-top:10px;font-weight:800}
+@media(min-width:700px){#controls{bottom:25px}#actions{bottom:30px}#inventory{bottom:16px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><div class="pill">🇺🇦 МЕМОЛЕНД</div><div class="pill" id="money">₴ 100</div><div class="pill" id="rate">+₴ 0/с</div></div>
+<div id="help">Збирай меми на галявині. Підійди до них і натисни «Зібрати»!</div>
+<div id="toast"></div>
+<div id="controls">
+<button class="ctrl" style="grid-column:2" data-dir="up">▲</button>
+<button class="ctrl" style="grid-column:1;grid-row:2" data-dir="left">◀</button>
+<button class="ctrl" style="grid-column:2;grid-row:2" data-dir="down">▼</button>
+<button class="ctrl" style="grid-column:3;grid-row:2" data-dir="right">▶</button>
+</div>
+<div id="actions">
+<button class="action" id="collectBtn">🤲 ЗІБРАТИ</button>
+<button class="action" id="placeBtn">🏠 ПОСТАВИТИ</button>
+<button class="action" id="shopBtn">🛒 МАГАЗИН</button>
+</div>
+<div id="inventory"></div>
+<div id="menu"><div class="card">
+<h1>МЕМОЛЕНД</h1><p>Збирай українські меми, поселяй їх на своїй базі та заробляй гривні навіть тоді, коли просто гуляєш!</p>
+<p>🎒 Інвентар на 6 слотів<br>🏡 6 місць на базі<br>💰 Збереження прогресу</p>
+<button class="mainbtn" id="startBtn">ГРАТИ</button>
+</div></div>
+<div id="shop"><div class="shopcard"><h2>🛒 Крамниця мемів</h2><p>Купуй мемів за гривні. Вільний слот в інвентарі потрібен.</p><div id="shopItems"></div><button id="closeShop">ЗАКРИТИ</button></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const moneyEl=document.getElementById('money'),rateEl=document.getElementById('rate'),invEl=document.getElementById('inventory');
+const W=1200,H=760,world={w:1800,h:1200};let scale=1,cam={x:0,y:0};
+const types=[
+ {name:'Пан Гусак',emoji:'🪿',sound:'га-га!',price:30,rate:2,color:'#fff1c2'},
+ {name:'Кіт Шеф',emoji:'🐱',sound:'няв-мяу!',price:55,rate:4,color:'#ffd49b'},
+ {name:'Борщовий Бос',emoji:'🍲',sound:'смакота!',price:90,rate:7,color:'#ffb3a1'},
+ {name:'Козак Мем',emoji:'🧔',sound:'Гей!',price:140,rate:11,color:'#d7e6ff'},
+ {name:'Жабка',emoji:'🐸',sound:'ква-ква!',price:210,rate:17,color:'#b9f3a5'},
+ {name:'Паляниця',emoji:'🍞',sound:'смачно!',price:300,rate:25,color:'#f4d18b'}
+];
+let player={x:900,y:600},money=100,inventory=[],base=[],wild=[],selected=0,keys={},last=0,started=false;
+const rand=(a,b)=>a+Math.random()*(b-a);
+function resize(){canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);scale=Math.min(innerWidth/W,innerHeight/H)}
+addEventListener('resize',resize);resize();
+function save(){localStorage.setItem('memoland_save',JSON.stringify({player,money,inventory,base,wild}))}
+function load(){try{let d=JSON.parse(localStorage.getItem('memoland_save'));if(d){player=d.player||player;money=d.money??100;inventory=d.inventory||[];base=d.base||[];wild=d.wild||[]}}catch(e){}}
+function spawn(){while(wild.length<16){let t=Math.floor(Math.random()*types.length);wild.push({type:t,x:rand(100,world.w-100),y:rand(100,world.h-100),id:Math.random()})}}
+function sound(){try{let AC=window.AudioContext||window.webkitAudioContext,a=new AC(),o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(560,a.currentTime);o.frequency.exponentialRampToValueAtTime(880,a.currentTime+.12);g.gain.setValueAtTime(.12,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.25);o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.26)}catch(e){}}
+function toast(s){let t=document.getElementById('toast');t.textContent=s;t.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display='none',1800)}
+function fmt(n){return Math.floor(n).toLocaleString('uk-UA')}
+function income(){return base.reduce((s,b)=>s+types[b.type].rate,0)}
+function updateHud(){moneyEl.textContent='₴ '+fmt(money);rateEl.textContent='+₴ '+income()+'/с';renderInv()}
+function renderInv(){invEl.innerHTML='';for(let i=0;i<6;i++){let el=document.createElement('div');el.className='slot'+(selected===i?' selected':'');let item=inventory[i];el.innerHTML=item?`<span class="emoji">${types[item.type].emoji}</span><small>${types[item.type].name}</small>`:`<span class="emoji">＋</span><small>Порожньо</small>`;el.onclick=()=>{selected=i;renderInv()};invEl.appendChild(el)}}
+function nearestWild(){let best=null,dist=95;for(let m of wild){let d=Math.hypot(m.x-player.x,m.y-player.y);if(d<dist){best=m;dist=d}}return best}
+function collect(){let m=nearestWild();if(!m){toast('Підійди ближче до мем-персонажа!');return}if(inventory.length>=6){toast('Інвентар заповнений!');return}inventory.push({type:m.type});wild=wild.filter(x=>x!==m);sound();toast('Зібрано: '+types[m.type].name+' — '+types[m.type].sound);spawn();updateHud();save()}
+function place(){let item=inventory[selected];if(!item){toast('Спочатку вибери мем в інвентарі!');return}if(base.length>=6){toast('На базі вже 6 мемів!');return}base.push({type:item.type});inventory.splice(selected,1);if(selected>=inventory.length)selected=Math.max(0,inventory.length-1);toast(types[item.type].name+' оселився на базі!');updateHud();save()}
+function buy(i){if(inventory.length>=6){toast('Немає вільного місця в інвентарі');return}if(money<types[i].price){toast('Не вистачає гривень!');return}money-=types[i].price;inventory.push({type:i});sound();toast('Куплено: '+types[i].name);updateHud();save();showShop()}
+function showShop(){let s=document.getElementById('shopItems');s.innerHTML='';types.forEach((t,i)=>{let r=document.createElement('div');r.className='shoprow';r.innerHTML=`<div><b>${t.emoji} ${t.name}</b><br><small>Прибуток: ₴${t.rate}/с</small></div><button>₴${t.price} КУПИТИ</button>`;r.querySelector('button').onclick=()=>buy(i);s.appendChild(r)});document.getElementById('shop').style.display='flex'}
+document.getElementById('shopBtn').onclick=showShop;document.getElementById('closeShop').onclick=()=>document.getElementById('shop').style.display='none';
+document.getElementById('collectBtn').onclick=collect;document.getElementById('placeBtn').onclick=place;
+document.getElementById('startBtn').onclick=()=>{document.getElementById('menu').style.display='none';started=true;last=performance.now()};
+document.querySelectorAll('[data-dir]').forEach(b=>{let d=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[d]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[d]=false))});
+addEventListener('keydown',e=>{let map={ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};if(map[e.key])keys[map[e.key]]=true;if(e.key===' '){e.preventDefault();collect()}if(e.key==='e')place()});
+addEventListener('keyup',e=>{let map={ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};if(map[e.key])keys[map[e.key]]=false});
+function drawTree(x,y){ctx.fillStyle='#79502d';ctx.fillRect(x-7,y-2,14,25);ctx.fillStyle='#287b43';ctx.beginPath();ctx.arc(x,y-9,22,0,7);ctx.fill();ctx.fillStyle='#3b9951';ctx.beginPath();ctx.arc(x-10,y-17,12,0,7);ctx.fill()}
+function draw(){let vw=innerWidth, vh=innerHeight;ctx.clearRect(0,0,vw,vh);let s=Math.min(vw/world.w,vh/world.h)*1.6;cam.x=Math.max(0,Math.min(world.w-vw/s,player.x-vw/s/2));cam.y=Math.max(0,Math.min(world.h-vh/s,player.y-vh/s/2));ctx.save();ctx.scale(s,s);ctx.translate(-cam.x,-cam.y);
+ctx.fillStyle='#83c96f';ctx.fillRect(0,0,world.w,world.h);
+ctx.strokeStyle='#ffffff12';ctx.lineWidth=1;for(let x=0;x<world.w;x+=60){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,world.h);ctx.stroke()}for(let y=0;y<world.h;y+=60){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(world.w,y);ctx.stroke()}
+for(let i=0;i<75;i++){let x=(i*237)%world.w,y=(i*391)%world.h;drawTree(x,y)}
+// path and base
+ctx.fillStyle='#d7c18b';ctx.fillRect(1300,350,400,500);ctx.fillStyle='#a67b4f';ctx.fillRect(1330,380,340,440);ctx.fillStyle='#f4d8a1';ctx.fillRect(1350,400,300,400);
+ctx.fillStyle='#573d2b';ctx.font='bold 30px system-ui';ctx.textAlign='center';ctx.fillText('МОЯ БАЗА',1500,370);
+for(let i=0;i<6;i++){let x=1400+(i%3)*100,y=490+Math.floor(i/3)*145;ctx.fillStyle='#ffffff66';ctx.fillRect(x-37,y-37,74,74);if(base[i]){ctx.font='42px system-ui';ctx.fillText(types[base[i].type].emoji,x,y+14);ctx.font='12px system-ui';ctx.fillStyle='#2d2a24';ctx.fillText('+'+types[base[i].type].rate+'₴/с',x,y+31)}else{ctx.font='24px system-ui';ctx.fillStyle='#78634a';ctx.fillText('＋',x,y+9)}}
+wild.forEach(m=>{ctx.fillStyle='#ffffffb8';ctx.beginPath();ctx.arc(m.x,m.y,27,0,7);ctx.fill();ctx.font='34px system-ui';ctx.fillStyle='#111';ctx.fillText(types[m.type].emoji,m.x,m.y+12)});
+ctx.fillStyle='#243047';ctx.beginPath();ctx.arc(player.x,player.y,20,0,7);ctx.fill();ctx.font='29px system-ui';ctx.fillText('🧑',player.x,player.y+10);
+ctx.restore()}
+function loop(now){let dt=Math.min((now-last)/1000,.05);last=now;if(started){let dx=(keys.right?1:0)-(keys.left?1:0),dy=(keys.down?1:0)-(keys.up?1:0),len=Math.hypot(dx,dy)||1;player.x=Math.max(30,Math.min(world.w-30,player.x+dx/len*220*dt));player.y=Math.max(30,Math.min(world.h-30,player.y+dy/len*220*dt));money+=income()*dt;updateHud();if(Math.random()<.015)spawn()}draw();requestAnimationFrame(loop)}
+load();spawn();updateHud();requestAnimationFrame(loop);setInterval(save,5000);addEventListener('beforeunload',save);
+})();
+</script>
+</body>
+</html>
